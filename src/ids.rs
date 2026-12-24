@@ -7,7 +7,7 @@
 use std::collections::BTreeMap;
 
 use elephant_domain::{
-    AssetId, ComponentId, FileId, ModeId, NodeId, PageId, TokenId, VariantAxisId, VariantValueId,
+    AssetId, CanvasId, ComponentId, FileId, ModeId, NodeId, TokenId, VariantAxisId, VariantValueId,
 };
 
 pub struct Ids {
@@ -90,8 +90,10 @@ impl Ids {
     pub fn component(&mut self, key: &str) -> ComponentId {
         ComponentId::from_u128(self.uuid(&format!("component:{key}")))
     }
-    pub fn page(&mut self, key: &str) -> PageId {
-        PageId::from_u128(self.uuid(&format!("page:{key}")))
+    /// A canvas ID. The key keeps the `page:` prefix of Format 1, so a
+    /// re-import derives the same IDs as before.
+    pub fn canvas(&mut self, key: &str) -> CanvasId {
+        CanvasId::from_u128(self.uuid(&format!("page:{key}")))
     }
     pub fn file(&mut self, key: &str) -> FileId {
         FileId::from_u128(self.uuid(&format!("file:{key}")))

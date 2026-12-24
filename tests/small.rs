@@ -28,7 +28,7 @@ fn files(r: &ImportResult) -> Vec<PenFile> {
 }
 
 fn by_name<'f>(f: &'f PenFile, name: &str) -> &'f Node {
-    f.pages
+    f.canvases
         .iter()
         .flat_map(|p| &p.nodes)
         .find(|n| n.name == name)
@@ -68,7 +68,7 @@ fn converts_tokens_components_instances_and_pages() {
     );
     assert_eq!(card.effects.len(), 1);
     // Text: string variable resolved, weight parsed, hugging.
-    let label = lib.pages[0]
+    let label = lib.canvases[0]
         .nodes
         .iter()
         .find(|n| n.name == "Label" && n.fill.as_deref() == Some("#ffffff"))
@@ -80,20 +80,16 @@ fn converts_tokens_components_instances_and_pages() {
     assert_eq!(icon.node_type, "image");
     assert!(icon.image.is_some());
 
-    // Screens are promoted pages at the top of their canvas; the frame
-    // that arranged them is dissolved.
-    let screens = &design.pages[0];
+    // Frames named `pages/…` are lifted to the top of their canvas, where
+    // they are screens (Format 2); the frame that arranged them is
+    // dissolved.
+    let screens = &design.canvases[0];
     let home = by_name(design, "pages/HomePage");
     assert!(home.parent_id.is_none());
-    assert_eq!(
-        home.page.as_ref().unwrap().route.as_deref(),
-        Some("/home-page")
-    );
+    assert!(screens.root_node_ids.contains(&home.id));
     let dark = by_name(design, "pages/HomePage — Dark");
-    assert_eq!(
-        dark.page.as_ref().unwrap().route.as_deref(),
-        Some("/home-page-dark")
-    );
+    assert!(dark.parent_id.is_none());
+    assert_eq!(r.counts["pages"], 2);
     assert_eq!(dark.modes.len(), 1, "theme becomes a mode choice");
     assert!(screens.nodes.iter().all(|n| n.name != "Screens"));
     assert!(by_name(design, "Header").parent_id.is_none());
@@ -102,7 +98,7 @@ fn converts_tokens_components_instances_and_pages() {
     let primary = by_name(design, "Primary");
     let inst = primary.instance.as_ref().unwrap();
     assert_eq!(inst.component.file_id, Some(lib.file_id));
-    let btn2 = lib.pages[0]
+    let btn2 = lib.canvases[0]
         .nodes
         .iter()
         .find(|n| n.name == "Button" && n.stroke.is_some())
@@ -123,7 +119,7 @@ fn converts_tokens_components_instances_and_pages() {
     assert!(by_name(design, "Body text").parent_id.is_some());
     assert!(r.losses.iter().any(|l| l.code == "detached"));
     // In the dark page, token-bound colors take the dark value.
-    let dark_btn = design.pages[0]
+    let dark_btn = design.canvases[0]
         .nodes
         .iter()
         .find(|n| n.name == "Button" && n.node_type == "instance")

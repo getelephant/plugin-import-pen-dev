@@ -1,4 +1,7 @@
 [toolchain]
-channel = "stable"
+# Pinned for reproducible packages (tools/package.sh); keep in step with
+# TOOLCHAIN and IMAGE there.
+channel = "1.100.1"
+targets = ["wasm32-unknown-unknown"]
 components = ["rustfmt", "clippy"]
 profile = "minimal"
