@@ -12,11 +12,10 @@ use std::collections::{BTreeMap, BTreeSet, HashMap};
 use elephant_document::component::{COMPONENT, COMPONENT_SET, INSTANCE, TEXT};
 use elephant_document::effects::{DropShadow, Effect, ShadowType};
 use elephant_document::layout::{AutoLayout, CrossAlign, Direction, MainAlign, SizeMode, Sizing};
-use elephant_document::prototype::PromotedPage;
 use elephant_document::tokens::{Mode, Num, Token, TokenKind, TokenRef, TokenSet, TokenValue};
 use elephant_document::{
-    Bounds, ComponentDef, ComponentRef, ComponentSetDef, EstimateText, FollowSize, ImageFit,
-    ImageRef, InstanceData, LibraryLink, ModeChoice, Node, Override, Page, PenFile, Stroke,
+    Bounds, Canvas, ComponentDef, ComponentRef, ComponentSetDef, EstimateText, FollowSize,
+    ImageFit, ImageRef, InstanceData, LibraryLink, ModeChoice, Node, Override, PenFile, Stroke,
     StrokeSides, TextAlign, TextStyle, VariantAxis, VariantValue, settle_layout,
 };
 use elephant_domain::{FileId, FileKind, NodeId};
@@ -438,18 +437,18 @@ impl<'a> Cx<'a> {
         self.current = self.token_file;
         let tokens = self.token_set();
 
-        // Never `PenFile::new`/`Page::new`: they draw random IDs, which the
+        // Never `PenFile::new`/`Canvas::new`: they draw random IDs, which the
         // WebAssembly sandbox cannot provide.
         let file = |file_id, kind, name: String| PenFile {
             schema_version: elephant_document::pen_schema().current(),
             file_id,
             name,
             kind,
+            application: None,
             libraries: Vec::new(),
             tokens: TokenSet::default(),
             code: elephant_document::CodeLinks::default(),
-            data: Default::default(),
-            pages: Vec::new(),
+            canvases: Vec::new(),
             extra: Default::default(),
         };
         let mut design = file(design_id, FileKind::Design, stem.clone());
@@ -468,13 +467,15 @@ impl<'a> Cx<'a> {
         for (name, c) in &canvases {
             let in_lib = lib_of(c);
             self.current = if in_lib { library_id } else { design_id };
-            let mut page = Page {
-                page_id: self.ids.page(&c.id),
+            let mut page = Canvas {
+                canvas_id: self.ids.canvas(&c.id),
                 name: name.clone(),
                 root_node_ids: Vec::new(),
+                nodes: Vec::new(),
+                sections: Vec::new(),
+                context: Vec::new(),
                 annotations: Vec::new(),
                 review: Default::default(),
-                nodes: Vec::new(),
                 extra: Default::default(),
             };
             let mut nodes = Vec::new();
@@ -498,9 +499,9 @@ impl<'a> Cx<'a> {
             page.canonicalize();
             self.count("canvases");
             if in_lib {
-                library.pages.push(page);
+                library.canvases.push(page);
             } else {
-                design.pages.push(page);
+                design.canvases.push(page);
             }
         }
 
@@ -510,12 +511,10 @@ impl<'a> Cx<'a> {
             vec![design]
         };
         settle_layout(&mut files, &self.follow, &EstimateText);
-        if self.req.options.promote_pages {
+        if self.req.options.promote_canvases {
             for f in &mut files {
-                let mut order = 0;
-                let mut routes = BTreeSet::new();
-                for p in &mut f.pages {
-                    self.promote(p, &mut order, &mut routes);
+                for p in &mut f.canvases {
+                    self.promote(p);
                 }
             }
         }
@@ -1836,10 +1835,13 @@ impl<'a> Cx<'a> {
 
     // ------------------------------------------------------------- pages
 
-    /// Lifts frames named `pages/…` to the top of `page` and promotes them
-    /// (ADR-057). The frames that held them are dissolved: their other
-    /// children become top-level layers at the same place.
-    fn promote(&mut self, page: &mut Page, order: &mut u32, routes: &mut BTreeSet<String>) {
+    /// Lifts frames named `pages/…` to the top of `page`, where they are
+    /// screens (Format 2: a screen is a top-level frame; ADR-086, ADR-088).
+    /// The frames that held them are dissolved: their other children become
+    /// top-level layers at the same place. Screens and routes of the
+    /// application model are written by DOM-08 commands, never by an
+    /// importer, so no route is derived from the name any more.
+    fn promote(&mut self, page: &mut Canvas) {
         let screens: Vec<NodeId> = page
             .nodes
             .iter()
@@ -1930,33 +1932,13 @@ impl<'a> Cx<'a> {
         }
         page.root_node_ids = roots;
         for s in screens {
-            let Some(n) = page.nodes.iter_mut().find(|n| n.id == s) else {
-                continue;
-            };
-            if n.parent_id.is_some() {
-                continue;
+            if page
+                .nodes
+                .iter()
+                .any(|n| n.id == s && n.parent_id.is_none())
+            {
+                self.count("pages");
             }
-            let name: String = n
-                .name
-                .trim_start_matches("pages/")
-                .chars()
-                .take(100)
-                .collect();
-            let base = slug(&name);
-            let mut route = format!("/{base}");
-            let mut i = 2;
-            while !routes.insert(route.clone()) {
-                route = format!("/{base}-{i}");
-                i += 1;
-            }
-            n.page = Some(PromotedPage {
-                name,
-                route: Some(route),
-                order: *order,
-                extra: Default::default(),
-            });
-            *order += 1;
-            self.count("pages");
         }
         page.canonicalize();
     }

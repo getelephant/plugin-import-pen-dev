@@ -14,9 +14,9 @@ rust-version = "1.88"
 crate-type = ["rlib", "cdylib"]
 
 [dependencies]
-elephant-domain = { git = "https://github.com/rluders/elephant.git", rev = "f9d7cdc5386f32bb6039017a781702b8e5fb38d8" }
-elephant-document = { git = "https://github.com/rluders/elephant.git", rev = "f9d7cdc5386f32bb6039017a781702b8e5fb38d8" }
-elephant-plugin-api = { git = "https://github.com/rluders/elephant.git", rev = "f9d7cdc5386f32bb6039017a781702b8e5fb38d8" }
+elephant-domain = { git = "https://github.com/rluders/elephant.git", rev = "0fe5f29d905ffb4d276bbf0e486ffd8a4fb36c83" }
+elephant-document = { git = "https://github.com/rluders/elephant.git", rev = "0fe5f29d905ffb4d276bbf0e486ffd8a4fb36c83" }
+elephant-plugin-api = { git = "https://github.com/rluders/elephant.git", rev = "0fe5f29d905ffb4d276bbf0e486ffd8a4fb36c83" }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 
